@@ -141,8 +141,6 @@ public sealed partial class ProjectExporter
 
 	// The bundle's compiled shaders as YAML shader assets, beside the project rather than
 	// under Assets/, so the normal export is unchanged and recovery decides what to install.
-	// Compiled shader data only loads in the Unity version line that built it, so shaders
-	// from another line are only recorded.
 	private static void ExportRecoveryCompiledShaders(ProjectAssetContainer container, List<IExportCollection> collections, string projectRoot, FileSystem fileSystem)
 	{
 		string root = fileSystem.Path.Join(projectRoot, "RecoveryCompiledShaders");
@@ -167,20 +165,13 @@ public sealed partial class ProjectExporter
 				writer.WriteString("unity_version", version.ToString());
 				try { writer.WriteString("stub_guid", collection.CreateExportPointer(container, asset, false).GUID.ToString()); }
 				catch (Exception exception) { writer.WriteString("stub_error", exception.Message); }
-				if (version.Major != 2022 || version.Minor != 3)
+				string fileName = $"{FileSystem.FixInvalidPathCharacters(asset.Collection.Name)}_{asset.PathID}.asset";
+				try
 				{
-					writer.WriteString("skipped", $"built with Unity {version}; compiled shader data loads only in the 2022.3 line");
+					exporter.Export(container, asset, fileSystem.Path.Join(root, fileName), fileSystem);
+					writer.WriteString("asset", fileName);
 				}
-				else
-				{
-					string fileName = $"{FileSystem.FixInvalidPathCharacters(asset.Collection.Name)}_{asset.PathID}.asset";
-					try
-					{
-						exporter.Export(container, asset, fileSystem.Path.Join(root, fileName), fileSystem);
-						writer.WriteString("asset", fileName);
-					}
-					catch (Exception exception) { writer.WriteString("error", exception.Message); }
-				}
+				catch (Exception exception) { writer.WriteString("error", exception.Message); }
 				writer.WriteEndObject();
 			}
 		}
