@@ -147,12 +147,36 @@ public class LightingDataProcessor : IAssetProcessor
 
 			rendererData.LightmapST.CopyValues(renderer.LightmapTilingOffset_C25);
 			rendererData.LightmapSTDynamic.CopyValues(renderer.LightmapTilingOffsetDynamic_C25);
-			rendererData.UvMesh.SetAsset(lightingDataAsset.Collection, renderer.GameObject_C25P?.TryGetComponent<IMeshFilter>()?.MeshP);
+			//Unity applies uvMesh as the renderer's Enlighten vertex stream when the scene opens.
+			//For a statically batched renderer that is the combined mesh, which is wrong once the
+			//renderer gets its own mesh back. Left empty, Unity takes lightmap UVs from the renderer's
+			//mesh (or, while it stays batched, from its static batch range).
+			if (!IsStaticallyBatched(renderer))
+			{
+				rendererData.UvMesh.SetAsset(lightingDataAsset.Collection, renderer.GameObject_C25P?.TryGetComponent<IMeshFilter>()?.MeshP);
+			}
 		}
 		else
 		{
 			// No lightmap data associated with the renderer
 		}
+	}
+
+	/// <summary>
+	/// True when the renderer draws a range of a static-batching combined mesh.
+	/// The same test as <see cref="Editor.EditorFormatConverter"/>.
+	/// </summary>
+	public static bool IsStaticallyBatched(IRenderer renderer)
+	{
+		if (renderer.Has_StaticBatchInfo_C25())
+		{
+			return !renderer.StaticBatchInfo_C25.IsDefault();
+		}
+		else if (renderer.Has_SubsetIndices_C25())
+		{
+			return renderer.SubsetIndices_C25.Count != 0;
+		}
+		return false;
 	}
 
 	private static void AddTerrain(ILightingDataAsset lightingDataAsset, ITerrain terrain)
